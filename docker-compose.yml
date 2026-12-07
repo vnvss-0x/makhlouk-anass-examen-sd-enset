@@ -1,0 +1,74 @@
+# Build the jars first:  ./mvnw package
+# Then:                  docker compose up -d --build
+# Chatbot: export GEMINI_API_KEY before starting (never committed).
+services:
+  axon-server:
+    image: axoniq/axonserver:2024.1.4-jdk-17
+    environment:
+      AXONIQ_AXONSERVER_STANDALONE: "true"
+    ports: ["${AXON_HTTP_PORT:-8024}:8024", "${AXON_GRPC_PORT:-8124}:8124"]
+    volumes: [axon-data:/axonserver/data, axon-events:/axonserver/events]
+
+  config-service:
+    build: ./config-service
+    ports: ["8888:8888"]
+    healthcheck: &tcp-check
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8888"]
+      interval: 10s
+      retries: 12
+
+  discovery-service:
+    build: ./discovery-service
+    ports: ["8761:8761"]
+    healthcheck:
+      <<: *tcp-check
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8761"]
+
+  gateway-service:
+    build: ./gateway-service
+    ports: ["9999:9999"]
+    environment: &common-env
+      CONFIG_SERVICE_URL: http://config-service:8888
+      DISCOVERY_SERVICE_URL: http://discovery-service:8761/eureka
+      AXON_SERVER: axon-server:8124
+      MCP_SERVER_URL: http://mcp-server-service:8085
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-missing}
+    depends_on: &infra
+      config-service: { condition: service_healthy }
+      discovery-service: { condition: service_healthy }
+
+  beneficiary-service:
+    build: ./beneficiary-service
+    environment: *common-env
+    depends_on: &axon-deps
+      config-service: { condition: service_healthy }
+      discovery-service: { condition: service_healthy }
+      axon-server: { condition: service_started }
+
+  transfer-service:
+    build: ./transfer-service
+    environment: *common-env
+    depends_on: *axon-deps
+
+  mcp-server-service:
+    build: ./mcp-server-service
+    environment: *common-env
+    depends_on: *infra
+
+  chat-bot-service:
+    build: ./chat-bot-service
+    environment: *common-env
+    depends_on:
+      config-service: { condition: service_healthy }
+      discovery-service: { condition: service_healthy }
+      mcp-server-service: { condition: service_started }
+    # the MCP client connects at startup: retry until the MCP server is up
+    restart: on-failure
+
+  frontend:
+    build: ./frontend
+    ports: ["3000:80"]
+
+volumes:
+  axon-data:
+  axon-events:
