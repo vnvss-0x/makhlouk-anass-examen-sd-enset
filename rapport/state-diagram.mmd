@@ -1,0 +1,9 @@
+stateDiagram-v2
+    direction LR
+    [*] --> PENDING : CreateTransferCommand
+    PENDING --> EXECUTED
+    PENDING --> REJECTED
+    PENDING --> CANCELED
+    EXECUTED --> [*]
+    REJECTED --> [*]
+    CANCELED --> [*]

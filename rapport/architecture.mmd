@@ -1,0 +1,20 @@
+flowchart TB
+    U["Navigateur / Mobile<br/>React :3000"] -->|REST| GW["Gateway :9999<br/>Spring Cloud Gateway réactif"]
+    GW -.->|découverte| DS[("Eureka :8761")]
+    CFG["Config Service :8888"] -.->|configuration| GW
+    GW -->|"lb:// /beneficiary-service/**"| BS
+    GW -->|"lb:// /transfer-service/**"| TS
+    GW -->|"lb:// /chat-bot-service/**"| CB
+    subgraph MS["Micro-services métier : commande | requête"]
+      direction LR
+      BS["Beneficiary-Service :8081<br/>BeneficiaryAggregate | Projection"]
+      TS["Transfer-Service :8082<br/>TransferAggregate | Projection"]
+    end
+    subgraph AI["Assistant conversationnel"]
+      direction LR
+      CB["Chat-Bot-Service :8084<br/>Client MCP + LLM"] -->|MCP Streamable HTTP| MCP["MCP-Server-Service :8085<br/>outils de lecture"]
+      CB -->|API| LLM[("Gemini")]
+    end
+    MCP -->|"lb:// /queries/**"| MS
+    MS <-->|"commandes / événements / requêtes"| AX[("Axon Server :8124<br/>Bus + Event Store")]
+    MS -->|modèles de lecture| DB[("H2")]

@@ -1,0 +1,83 @@
+classDiagram
+    direction TB
+    class PersonType {
+      <<enumeration>>
+      PHYSIQUE
+      MORALE
+    }
+    class TransferType {
+      <<enumeration>>
+      NORMAL
+      INSTANTANE
+    }
+    class TransferStatus {
+      <<enumeration>>
+      PENDING
+      EXECUTED
+      REJECTED
+      CANCELED
+      +canMoveTo(next) boolean
+    }
+    class BeneficiaryAggregate {
+      -String id
+      +BeneficiaryAggregate(CreateBeneficiaryCommand)
+      +handle(UpdateBeneficiaryCommand)
+      +handle(DeleteBeneficiaryCommand)
+      -ribIsValid(rib) boolean
+    }
+    class Beneficiary {
+      <<Entity>>
+      String id
+      String nom
+      String prenom
+      String rib
+      PersonType type
+    }
+    class TransferAggregate {
+      -String id
+      -TransferStatus status
+      +TransferAggregate(CreateTransferCommand)
+      +handle(ChangeTransferStatusCommand)
+      -balanceCovers(rib, amount) boolean
+    }
+    class Transfer {
+      <<Entity>>
+      String id
+      String beneficiaryId
+      String sourceRib
+      double amount
+      String description
+      LocalDate date
+      TransferType type
+      TransferStatus status
+    }
+    class BeneficiaryProjection {
+      +on(event)
+      +handle(query)
+    }
+    class TransferProjection {
+      +on(event)
+      +handle(query)
+    }
+    class BankReadTools {
+      <<MCP tools>>
+      +listBeneficiaries(keyword)
+      +getBeneficiary(id)
+      +listTransfers(beneficiaryId, status)
+      +getTransfer(id)
+    }
+    class ChatController {
+      +chat(ChatRequest) ChatResponse
+      +tools() List
+    }
+    BeneficiaryAggregate ..> BeneficiaryProjection : événements
+    BeneficiaryProjection --> Beneficiary
+    TransferAggregate ..> TransferProjection : événements
+    TransferProjection --> Transfer
+    Beneficiary --> PersonType
+    Transfer --> TransferType
+    Transfer --> TransferStatus
+    Transfer "*" --> "1" Beneficiary : beneficiaryId
+    ChatController ..> BankReadTools : MCP
+    BankReadTools ..> Beneficiary : lecture
+    BankReadTools ..> Transfer : lecture
